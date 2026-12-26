@@ -39,19 +39,24 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
 }
 .filters { padding: 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.filters input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.accept-filter:not([hidden]) {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 9px;
-  padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+#status-options {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  min-width: 0; margin: 0; padding: 0; border: 0;
 }
-.accept-filter:has(:checked) { background: #eef8f1; color: #165c3b; border-color: #bbdfc9; }
-.accept-filter input[type="checkbox"] { accent-color: #187044; }
-#conditional-note { grid-column: 2 / -1; font-size: 12px; }
-#status-options { min-width: 0; margin: 0; border: 0; padding: 0 11px 5px; border-bottom: 1px solid var(--line); }
-#status-options label { display: flex; align-items: center; gap: 9px; padding: 3px 0; cursor: pointer; }
-#status-options:disabled label { color: #656b73; cursor: default; }
-#status-options .n, #accepted-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-#reject-note { font-size: 12px; }
+#status-options label:not([hidden]) {
+  display: flex; align-items: center; gap: 6px; padding: 9px 8px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 6px; font-size: 13px;
+}
+#status-options label:first-child { grid-column: 1 / -1; }
+#status-options input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); }
+#status-options .n { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+#status-options label:hover { border-color: #c1c5cc; }
+#status-options label:has(:checked) { background: var(--accent-soft); color: var(--accent); border-color: #dcaaa6; font-weight: 600; }
+#status-options label:has([value="accept"]:checked) { background: #eef8f1; color: #165c3b; border-color: #95cbae; }
+#status-options input[value="accept"] { accent-color: #187044; }
+#status-options label:has([value="conditional_accept"]:checked) { background: #fff4e4; color: #914900; border-color: #ecbd80; }
+#status-options input[value="conditional_accept"] { accent-color: #a95306; }
+#status-options input:checked ~ .n { color: inherit; }
 .frow { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .frow.small { font-size: 12px; }
 .flabel { color: var(--muted); width: 32px; flex-shrink: 0; }
@@ -134,7 +139,7 @@ main { flex: 1; min-width: 0; }
 .ptitle a:hover { color: var(--accent); }
 .badge { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: #eee; color: #51575e; white-space: nowrap; }
 .badge.accept { background: #e1f5e9; color: #14683b; }
-.badge.conditional { background: #fff1da; color: #914900; }
+.badge.conditional_accept { background: #fff1da; color: #914900; }
 .badge.reject, .badge.desk_rejected { background: #fdecec; color: #a12622; }
 .pmeta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .kw { color: #4b5563; font-size: 12.5px; margin-top: 4px; }
@@ -230,5 +235,5 @@ table.hot tr:last-child td { border-bottom: 0; }
   .toolbar select, .toolbar button { padding: 5px; }
   .toolbar, .filters, .stats { font-size: 13px; }
   .stats { gap: 14px; }
-  #status-options label { padding: 5px 0; }
+  #status-options label:not([hidden]) { min-height: 44px; padding: 8px 6px; }
 }

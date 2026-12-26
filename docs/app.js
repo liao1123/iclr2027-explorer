@@ -2,14 +2,13 @@
 
 const PAGE = 50;
 const STATUS_LABEL = { active: "有效投稿", withdrawn: "已撤稿", desk_rejected: "Desk Reject" };
-const DECISION_STYLE = { Accept: "accept", "Conditional Accept": "conditional", Reject: "reject" };
+const DECISION_STATUS = { Accept: "accept", "Conditional Accept": "conditional_accept", Reject: "reject" };
 
 const state = {
   tags: new Set(),
   q: "",
   area: "",
-  status: new Set(["active"]),
-  acceptedOnly: true,
+  status: "accept",
   mode: "and",
   sort: "num",
   tagFilter: "",
@@ -23,6 +22,7 @@ let lastCounts = null;
 let lastGroupCounts = null;
 const collapsed = new Set();
 const absCache = new Map();
+const lists = new Map();
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -30,37 +30,67 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const fmt = (n) => n.toLocaleString("en-US");
 const hue = (gi) => Math.round((gi * 360) / META.groups.length);
 const isPinned = (i) => META.tags[i].zh.includes("（全部");
+const paperUrl = (id, path = "forum") => `https://openreview.net/${path}?id=${encodeURIComponent(id)}`;
+
+async function loadJSON(file) {
+  const response = await fetch(`data/${file}?v=${META.version}`);
+  if (!response.ok) throw new Error(`${file} (HTTP ${response.status})`);
+  return response.json();
+}
+
+async function loadStatus(status) {
+  // A status switch can finish before a previous request. Only render the current selection.
+  lists.set(status, null);
+  try {
+    const files = META.lists[status] || [];
+    const parts = await Promise.all(files.map((file) => loadJSON(`lists/${file}`)));
+    const papers = parts.flat().map((r) => ({
+      i: r[8], id: r[0], num: r[1], title: r[2], kw: r[3], area: r[4], status: r[5], tags: r[6], decision: r[7],
+      // Exclude English words from umbrella labels so they cannot match every paper in a group.
+      hay: (r[2] + " \u0001 " + r[3] + " \u0001 " +
+        r[6].map((t) => META.tags[t].zh.replace(/[A-Za-z0-9]+/g, " ")).join(" \u0001 ")).toLowerCase(),
+    }));
+    if (papers.length !== META.counts[status] ||
+        papers.some((p) => (DECISION_STATUS[p.decision] || META.statuses[p.status]) !== status)) {
+      throw new Error("论文状态或数量与索引不符");
+    }
+    lists.set(status, papers);
+  } catch (err) {
+    lists.delete(status);
+    if (state.status === status) {
+      $("#count").textContent = "论文加载失败";
+      $("#sentinel").innerHTML = '<button class="link" id="retry">重新加载</button>';
+      $("#retry").onclick = () => update(false);
+    }
+    console.error(err);
+    return;
+  }
+  if (state.status === status) update(false);
+}
 
 async function init() {
-  const meta = await fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json());
-  const rows = await fetch(`data/papers.json?v=${meta.version}`).then((r) => r.json());
-  META = meta;
+  META = await fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json());
   META.tagIndex = new Map(META.tags.map((t, i) => [t.id, i]));
-  P = rows.map((r, i) => ({
-    i, id: r[0], num: r[1], title: r[2], kw: r[3], area: r[4], status: r[5], tags: r[6], decision: r[7],
-    // Only the Chinese part of tag names is searchable: Latin words in names such as "（全部：RSI / Self-Play）"
-    // would otherwise make English queries match every paper under an umbrella tag.
-    hay: (r[2] + " \u0001 " + r[3] + " \u0001 " +
-      r[6].map((t) => meta.tags[t].zh.replace(/[A-Za-z0-9]+/g, " ")).join(" \u0001 ")).toLowerCase(),
-  }));
-
-  const sc = META.statusCounts;
+  META.counts = { ...META.statusCounts };
   $("#stats").textContent = `共 ${fmt(META.total)} 篇 · ${META.groups.length} 个大类 · ${META.tags.length} 个细分标签`;
   if (META.snapshot) {
-    const dc = META.decisionCounts;
-    $("#accepted-count").textContent = fmt(dc.Accept + (dc["Conditional Accept"] || 0));
-    $("#conditional-note").textContent = `含 ${fmt(dc["Conditional Accept"] || 0)} 篇 Conditional Accept`;
-    $("#reject-note").textContent = `含 ${fmt(dc.Reject)} 篇 Reject`;
-    $("#accepted-only").disabled = false;
+    for (const [decision, status] of Object.entries(DECISION_STATUS)) {
+      META.counts[status] = META.decisionCounts[decision] || 0;
+    }
     $("#stats").textContent += ` · 状态截至 ${META.snapshot.date}`;
     $("#snapshot").href = META.snapshot.url;
-    $("#snapshot").textContent = `评审结果快照（${META.snapshot.date}）`;
+    $("#snapshot").textContent = `标题与评审结果快照（${META.snapshot.date}）`;
   } else {
-    $(".accept-filter").hidden = true;
+    const first = $('input[value="accept"]');
+    first.value = "active";
+    first.nextElementSibling.textContent = STATUS_LABEL.active;
   }
   for (const input of $$('input[name="status"]')) {
-    input.closest("label").querySelector(".n").textContent = fmt(sc[input.value]);
+    const label = input.closest("label");
+    label.hidden = META.counts[input.value] === undefined;
+    if (!label.hidden) label.querySelector(".n").textContent = fmt(META.counts[input.value]);
   }
+  $("#status-options").disabled = false;
   $("#built").textContent = `${META.snapshot ? "，" : ""}页面生成于 ${META.built}`;
   $("#area").insertAdjacentHTML("beforeend",
     META.areas.map((a, i) => `<option value="${i}">${esc(a)}</option>`).join(""));
@@ -91,11 +121,6 @@ const tokenSource = (t) => (CJK.test(t[0]) ? "" : "(?<![a-z0-9])") +
   t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s-]+");
 const matchers = (q) => tokenize(q).map((t) => new RegExp(tokenSource(t), "i"));
 const looseWords = (q) => parseQuery(q).filter((x) => !x.phrase).map((x) => x.t);
-
-function matchesStatus(p) {
-  if (state.acceptedOnly) return p.decision === "Accept" || p.decision === "Conditional Accept";
-  return state.status.has(META.statuses[p.status]);
-}
 
 function matchesArea(p) {
   return state.area === "" || p.area === Number(state.area);
@@ -131,8 +156,22 @@ function sortResults() {
 }
 
 function update(push = true) {
+  if (push) writeHash();
+  if (!lists.has(state.status)) loadStatus(state.status);
+  P = lists.get(state.status);
+  $("#export").disabled = !P;
+  if (!P) {
+    results = [];
+    rendered = 0;
+    for (const sel of ["#groups", "#overview", "#list", "#tag-suggest", "#search-hint", "#active-filters", "#sentinel"]) {
+      $(sel).replaceChildren();
+    }
+    META.areas.forEach((name, i) => { $("#area").options[i + 1].textContent = name; });
+    $("#count").textContent = "加载论文中…";
+    return;
+  }
   const ms = matchers(state.q);
-  const base = P.filter((p) => matchesStatus(p) && ms.every((m) => m.test(p.hay)));
+  const base = P.filter((p) => ms.every((m) => m.test(p.hay)));
   const tagged = base.filter(tagMatch);
   const areaCounts = new Int32Array(META.areas.length);
   for (const p of tagged) areaCounts[p.area]++;
@@ -162,7 +201,6 @@ function update(push = true) {
   $("#list").innerHTML = "";
   rendered = 0;
   renderMore();
-  if (push) writeHash();
 }
 
 const isUmbrella = (i) => isPinned(i) || Boolean(META.tags[i].children);
@@ -200,6 +238,7 @@ function sidebarRow(r) {
 }
 
 function renderSidebar() {
+  if (!P) return;
   const f = state.tagFilter.trim().toLowerCase();
   $("#groups").innerHTML = META.groups.map((g, gi) => {
     const rows = f
@@ -242,7 +281,7 @@ function renderActiveFilters() {
     // Clicking a suggestion clears the text query and applies the chosen tag.
     const counts = new Int32Array(META.tags.length);
     for (const p of P) {
-      if (!matchesStatus(p) || !matchesArea(p) || (state.mode === "and" && !tagMatch(p))) continue;
+      if (!matchesArea(p) || (state.mode === "and" && !tagMatch(p))) continue;
       for (const t of p.tags) counts[t]++;
     }
     $("#tag-suggest").innerHTML =
@@ -253,7 +292,7 @@ function renderActiveFilters() {
 }
 
 function renderOverview() {
-  if (state.tags.size || state.q) { $("#overview").innerHTML = ""; return; }
+  if (state.tags.size || state.q || results.length <= PAGE) { $("#overview").innerHTML = ""; return; }
   $("#overview").innerHTML = `<a class="trends-banner" href="trends.html"><strong>投稿规律</strong>
     <span>基于全部 ${fmt(META.statusCounts.active)} 篇有效投稿，查看关键词排行、研究方向和投稿时间线</span><span class="go">查看 →</span></a>` +
   META.groups.map((g, gi) => {
@@ -278,15 +317,17 @@ function highlight(text, toks) {
 
 function card(p, toks) {
   const st = META.statuses[p.status];
+  const title = st === "withdrawn" && /^(?:-|n\/?a|title|paper|placeholder|withdrawn)?$/i.test(p.title)
+    ? `#${p.num} · 撤稿后未提供标题` : p.title;
   const badge = p.decision
-    ? `<span class="badge ${DECISION_STYLE[p.decision]}">${esc(p.decision)}</span>`
+    ? `<span class="badge ${DECISION_STATUS[p.decision]}">${esc(p.decision)}</span>`
     : st !== "active" ? `<span class="badge ${st}">${STATUS_LABEL[st]}</span>` : "";
   const chips = p.tags.map((t) =>
     `<button class="chip${state.tags.has(t) ? " on" : ""}" data-tag="${t}" style="--hue:${hue(META.tags[t].g)}" title="${esc(META.tags[t].en)}">${highlight(META.tags[t].zh, toks)}</button>`
   ).join("");
   return `<li class="paper" data-i="${p.i}">
-    <div class="ptitle"><a href="https://openreview.net/forum?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${highlight(p.title, toks)}</a>${badge}</div>
-    <div class="pmeta"><span>#${p.num}</span><span>${esc(META.areas[p.area])}</span><a href="https://openreview.net/pdf?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">PDF</a></div>
+    <div class="ptitle"><a href="${paperUrl(p.id)}" target="_blank" rel="noopener">${highlight(title, toks)}</a>${badge}</div>
+    <div class="pmeta"><span>#${p.num}</span><span>${esc(META.areas[p.area])}</span><a href="${paperUrl(p.id, 'pdf')}" target="_blank" rel="noopener">PDF</a></div>
     ${p.kw ? `<div class="kw">${highlight(p.kw, toks)}</div>` : ""}
     <div class="chips">${chips || '<span class="muted">（无细分标签）</span>'}</div>
     <details><summary>摘要</summary><div class="abs">加载中…</div></details>
@@ -303,7 +344,10 @@ function renderMore() {
 
 async function loadAbstract(i) {
   const shard = Math.floor(i / META.shardSize);
-  if (!absCache.has(shard)) absCache.set(shard, fetch(`data/abs/${shard}.json?v=${META.version}`).then((r) => r.json()));
+  if (!absCache.has(shard)) absCache.set(shard, loadJSON(`abs/${shard}.json`).catch((err) => {
+    absCache.delete(shard);
+    throw err;
+  }));
   return (await absCache.get(shard))[i % META.shardSize];
 }
 
@@ -320,16 +364,9 @@ function writeHash() {
   if (state.area !== "") h.set("a", state.area);
   if (state.mode !== "and") h.set("m", state.mode);
   if (state.sort !== "num") h.set("o", state.sort);
-  if (!state.acceptedOnly) h.set("s", META.statuses.filter((s) => state.status.has(s)).join(","));
-  else if (h.toString()) h.set("s", "accept");
+  if (state.status !== "accept") h.set("s", state.status);
   const s = h.toString();
   if (location.hash.slice(1) !== s) history.replaceState(null, "", s ? "#" + s : location.pathname + location.search);
-}
-
-function syncStatusControls() {
-  $("#accepted-only").checked = state.acceptedOnly;
-  $("#status-options").disabled = state.acceptedOnly;
-  $$('input[name="status"]').forEach((el) => { el.checked = state.status.has(el.value); });
 }
 
 function readHash() {
@@ -337,24 +374,25 @@ function readHash() {
   state.tags = new Set((h.get("t") || "").split(",").map((id) => META.tagIndex.get(id)).filter((i) => i !== undefined));
   state.q = h.get("q") || "";
   state.area = h.get("a") || "";
-  // Old tag and search links omitted s when showing all active submissions.
-  const scope = h.get("s") ?? (location.hash ? "active" : "accept");
-  state.acceptedOnly = Boolean(META.snapshot) && scope === "accept";
-  state.status = new Set((scope === "accept" ? "active" : scope).split(",").filter((s) => META.statuses.includes(s)));
+  // Old links could select several statuses. Keep the first one and the other filters.
+  const scope = (h.get("s") || "").split(",")[0];
+  const options = $$('input[name="status"]').filter((el) => !el.closest("label").hidden);
+  const selected = options.find((el) => el.value === scope) || options[0];
+  selected.checked = true;
+  state.status = selected.value;
   state.mode = h.get("m") === "or" ? "or" : "and";
   state.sort = h.get("o") || "num";
   $("#q").value = state.q;
   $("#area").value = state.area;
   $("#mode").value = state.mode;
   $("#sort").value = state.sort;
-  syncStatusControls();
 }
 
 function exportCSV() {
   const rows = [["number", "title", "status", "primary_area", "tags", "keywords", "url", "decision"]];
   for (const p of results) {
     rows.push([p.num, p.title, META.statuses[p.status], META.areas[p.area],
-      p.tags.map((t) => META.tags[t].zh).join("; "), p.kw, `https://openreview.net/forum?id=${p.id}`, p.decision || ""]);
+      p.tags.map((t) => META.tags[t].zh).join("; "), p.kw, paperUrl(p.id), p.decision || ""]);
   }
   const csv = "\ufeff" + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a");
@@ -377,16 +415,10 @@ function setupControls() {
   $("#area").addEventListener("change", (e) => { state.area = e.target.value; update(); });
   $("#mode").addEventListener("change", (e) => { state.mode = e.target.value; update(); });
   $("#sort").addEventListener("change", (e) => { state.sort = e.target.value; update(); });
-  $("#accepted-only").addEventListener("change", (e) => {
-    state.acceptedOnly = e.target.checked;
-    state.status = new Set(["active"]);
-    syncStatusControls();
+  $("#status-options").addEventListener("change", (e) => {
+    state.status = e.target.value;
     update();
   });
-  $$('input[name="status"]').forEach((el) => el.addEventListener("change", () => {
-    state.status = new Set($$('input[name="status"]:checked').map((x) => x.value));
-    update();
-  }));
   $("#tagfilter").addEventListener("input", (e) => { state.tagFilter = e.target.value; renderSidebar(); });
   $("#expand-all").addEventListener("click", () => { collapsed.clear(); renderSidebar(); });
   $("#collapse-all").addEventListener("click", () => { META.groups.forEach((g) => collapsed.add(g.id)); renderSidebar(); });

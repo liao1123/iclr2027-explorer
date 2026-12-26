@@ -1,14 +1,14 @@
 # ICLR 2027 投稿分类浏览
 
-[只看录用论文](https://liao1123.github.io/iclr2027-explorer/) · [全部有效投稿](https://liao1123.github.io/iclr2027-explorer/#s=active) · [投稿规律](https://liao1123.github.io/iclr2027-explorer/trends.html)
+[Accept](https://liao1123.github.io/iclr2027-explorer/) · [有条件录用](https://liao1123.github.io/iclr2027-explorer/#s=conditional_accept) · [被拒](https://liao1123.github.io/iclr2027-explorer/#s=reject) · [撤稿](https://liao1123.github.io/iclr2027-explorer/#s=withdrawn) · [桌拒](https://liao1123.github.io/iclr2027-explorer/#s=desk_rejected) · [投稿规律](https://liao1123.github.io/iclr2027-explorer/trends.html)
 
-首页默认展示 10,895 篇录用论文，含 19 篇标为 Conditional Accept 的论文。取消「只看 Accept」后，可查看所有收到正式决定的论文，也可勾选撤稿与 Desk Reject。CSV 的 `status` 列保留投稿状态，新增的 `decision` 列记录正式决定。
+首页默认展示 10,876 篇 Accept 论文。第二项单独列出 19 篇 Conditional Accept。五个状态互斥，切换时保留搜索、标签和领域条件。CSV 的 `status` 列保留投稿状态，`decision` 列记录正式决定。
 
 ## 数据来源与统计范围
 
-本项目基于 [yzc-666/iclr2027-explorer](https://github.com/yzc-666/iclr2027-explorer)，沿用 2026-10-07 收集的标题、摘要、关键词、领域和主题标签。论文卡片链接到 [ICLR 2027 的 OpenReview 原始记录](https://openreview.net/group?id=ICLR.cc/2027/Conference)，可查看作者、最新稿件及决定。
+本项目基于 [yzc-666/iclr2027-explorer](https://github.com/yzc-666/iclr2027-explorer)，沿用 2026-10-07 收集的摘要、关键词、领域和主题标签。论文卡片链接到 [ICLR 2027 的 OpenReview 原始记录](https://openreview.net/group?id=ICLR.cc/2027/Conference)，可查看作者、最新稿件及决定。
 
-评审状态取自 [ngocquanofficial 整理的 2026-12-21 公开快照](https://huggingface.co/datasets/ngocquanofficial/iclr2027-submissions/blob/063d1e8e2404221fee796fbeb90058763265818e/README.md)，按 OpenReview forum ID 匹配。评审决定来自 ICLR 和 OpenReview，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 引用。本站仅从快照提取状态、决定和创建时间。旧库中未能在快照中核实的 251 条记录已排除。
+标题、评审结果和创建时间取自 [ngocquanofficial 整理的 2026-12-21 公开快照](https://huggingface.co/datasets/ngocquanofficial/iclr2027-submissions/blob/063d1e8e2404221fee796fbeb90058763265818e/README.md)，按 OpenReview forum ID 匹配。评审决定来自 ICLR 和 OpenReview，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 引用。撤稿记录仅有占位标题时，页面显示编号，CSV 保留快照原值。旧库中未能在快照中核实的 251 条记录已排除。
 
 | 结果 | 篇数 |
 | --- | ---: |

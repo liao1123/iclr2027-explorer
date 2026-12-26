@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -45,6 +46,24 @@ class PublishedSite(unittest.TestCase):
             group = set(item["tags"])
             n = sum(not group.isdisjoint(assignments[r[0]]) for r in active)
             self.assertEqual(item["value"], round(100 * n / len(active), 1))
+
+    def test_status_lists_and_abstract_offsets(self):
+        order = ["accept", "conditional_accept", "reject", "withdrawn", "desk_rejected"]
+        html = (DOCS / "index.html").read_text()
+        self.assertEqual(re.findall(r'type="radio" name="status" value="([^"]+)"', html), order)
+        self.assertEqual(set(self.meta["lists"]), set(order))
+        seen = set()
+        for key, files in self.meta["lists"].items():
+            for name in files:
+                for row in json.loads((DATA / "lists" / name).read_text()):
+                    index = row[-1]
+                    self.assertNotIn(index, seen)
+                    seen.add(index)
+                    self.assertEqual(row[:-1], self.rows[index])
+                    self.assertRegex(row[0], r"^[a-zA-Z0-9_-]+$")
+                    result = row[7] or self.meta["statuses"][row[5]]
+                    self.assertEqual(result.lower().replace(" ", "_"), key)
+        self.assertEqual(seen, set(range(len(self.rows))))
 
     def test_shards_and_assets(self):
         size = self.meta["shardSize"]

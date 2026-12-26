@@ -3,8 +3,8 @@
     python3 scripts/refresh_status.py
     python3 scripts/refresh_status.py data/raw/papers_full.csv.gz
 
-The original raw papers are not in Git. Read text, area indices, and topic
-assignments from the existing site before changing the order of any rows.
+The original raw papers are not in Git. Read abstracts, keywords, area indices
+and topic assignments from the existing site before changing the row order.
 """
 
 import argparse
@@ -48,8 +48,10 @@ def read_snapshot(path):
             fid = row["forum"]
             if not fid or fid in records:
                 raise ValueError(f"Missing or duplicate forum ID: {fid!r}")
+            if row["url"] != f"https://openreview.net/forum?id={fid}":
+                raise ValueError(f"Forum URL does not match {fid}")
             status, decision = parse_status(row)
-            records[fid] = (status, decision, int(row["cdate"]), row["paper_number"])
+            records[fid] = (status, decision, int(row["cdate"]), row["paper_number"], row["title"].strip())
     return records
 
 
@@ -57,18 +59,20 @@ def join_papers(records, site):
     meta = json.loads((site / "meta.json").read_text())
     rows = json.loads((site / "papers.json").read_text())
     papers, assigned = [], {}
+    updated_titles = 0
     for i, row in enumerate(rows):
         if i % meta["shardSize"] == 0:
             shard = i // meta["shardSize"]
             abstracts = json.loads((site / "abs" / f"{shard}.json").read_text())
             if len(abstracts) != min(meta["shardSize"], len(rows) - i):
                 raise ValueError(f"Incorrect size of abstract shard {shard}")
-        fid, number, title, keywords, area, _, tags = row[:7]
+        fid, number, old_title, keywords, area, _, tags = row[:7]
         if fid not in records:
             continue
-        status, decision, cdate, source_number = records[fid]
+        status, decision, cdate, source_number, title = records[fid]
         if fid in assigned or (source_number and int(source_number) != number):
             raise ValueError(f"Inconsistent ID or paper number for {fid}")
+        updated_titles += title != old_title
         abstract, _, tldr = abstracts[i % meta["shardSize"]].partition("\n\nTL;DR: ")
         papers.append(dict(
             id=fid, number=number, title=title, keywords=[keywords],
@@ -80,6 +84,7 @@ def join_papers(records, site):
     if missing:
         raise ValueError(f"{len(missing)} new IDs need text and tags, including {sorted(missing)[:3]}")
     print(f"Matched {len(papers)} papers. Excluded {len(rows) - len(papers)} absent from snapshot.")
+    print(f"Updated {updated_titles} titles from the snapshot.")
     papers.sort(key=lambda p: p["number"])
     return papers, {p["id"]: assigned[p["id"]] for p in papers}, meta["areas"]
 
