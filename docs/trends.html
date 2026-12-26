@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ICLR 2027 投稿规律</title>
-  <link rel="stylesheet" href="style.css?v=e6e748e607">
+  <link rel="stylesheet" href="style.css?v=ea9d4af58d">
 </head>
 <body class="trends-page">
   <header class="topbar">
     <div class="brand">
       <h1>ICLR 2027 投稿规律</h1>
-      <div class="muted">基于有效投稿的标题、作者关键词、摘要和自动标签</div>
+      <div class="muted">统计收到录用或拒稿决定的投稿</div>
     </div>
     <nav class="nav">
       <a href="index.html">浏览论文</a>
@@ -75,7 +75,8 @@
     <section class="notes">
       <h3>口径说明</h3>
       <ul>
-        <li>细分标签由关键词规则自动生成（规则见 <a href="https://github.com/yzc-666/iclr2027-explorer/blob/HEAD/scripts/taxonomy.py" target="_blank" rel="noopener">scripts/taxonomy.py</a>），宽泛标签有噪声；“同现”指同一篇论文同时带两个标签。</li>
+        <li>有效投稿包括 Accept、Conditional Accept 和 Reject。撤稿及 Desk Reject 不计入统计。</li>
+        <li>细分标签由<a href="https://github.com/liao1123/iclr2027-explorer/blob/HEAD/scripts/taxonomy.py" target="_blank" rel="noopener">关键词规则</a>自动生成，可能有误判。“同现”指同一篇论文同时带两个标签。</li>
         <li>只有本届数据，没有和往年对比，“升温”“成形”指本届的占比和共现，不代表增长。</li>
         <li>基座模型和 benchmark 是提及数，不等于实际使用。</li>
         <li>投稿时间用的是 OpenReview 条目的首次创建时间，不是最终 PDF 的提交时间。</li>
@@ -83,7 +84,12 @@
     </section>
   </main>
 
-  <footer class="muted">数据来自 <a href="https://openreview.net/group?id=ICLR.cc/2027/Conference" target="_blank" rel="noopener">OpenReview</a>，<span id="built"></span>。</footer>
-  <script src="trends.js?v=45ce27e861"></script>
+  <footer class="muted">
+    投稿来自 <a href="https://openreview.net/group?id=ICLR.cc/2027/Conference" target="_blank" rel="noopener">ICLR 2027 · OpenReview</a>。
+    <a id="snapshot" target="_blank" rel="noopener"></a><span id="built"></span>。标题、摘要和关键词沿用 2026-10-07 的投稿版本。
+    <a href="https://github.com/liao1123/iclr2027-explorer">项目源码</a> ·
+    基于 <a href="https://github.com/yzc-666/iclr2027-explorer">yzc-666 的原项目</a>。
+  </footer>
+  <script src="trends.js?v=614948cb66"></script>
 </body>
 </html>

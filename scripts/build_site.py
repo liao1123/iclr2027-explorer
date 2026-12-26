@@ -1,21 +1,22 @@
 """Build the static site data under docs/data/ from the classified papers.
 
-    python3 scripts/build_site.py
+    python3 scripts/refresh_status.py         # rebuild the decision snapshot
+    python3 scripts/build_site.py             # original raw-data workflow
+    python3 scripts/build_site.py --stamp-only # JS or CSS changes only
 
-Re-run after editing docs/app.js or docs/style.css too: it stamps their
-content hashes into docs/index.html.
+The asset stamp refreshes JS and CSS content hashes in both HTML pages.
 
 Outputs
   docs/data/meta.json      taxonomy, areas, statuses, counts
   docs/data/papers.json    one row per paper:
-                           [id, number, title, keywords, area_idx, status_idx, [tag_idx...]]
+                           [id, number, title, keywords, area_idx, status_idx, [tag_idx...], decision]
   docs/data/abs/<k>.json   abstracts for rows k*SHARD .. (k+1)*SHARD-1, loaded lazily
 """
 
+import argparse
 import hashlib
 import json
 import re
-import shutil
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -43,8 +44,7 @@ def stamp_assets():
         path.write_text(html)
 
 
-def main():
-    papers = json.loads((ROOT / "data" / "raw" / "papers.json").read_text())
+def build(papers, *, snapshot=None, area_order=()):
     assigned = json.loads((ROOT / "data" / "tags.json").read_text())
     taxonomy = json.loads((ROOT / "data" / "taxonomy.json").read_text())
 
@@ -64,7 +64,8 @@ def main():
             t["children"] = children
 
     area_counts = Counter(p["primary_area"] for p in papers if p["status"] == "active")
-    areas = [a for a, _ in area_counts.most_common()]
+    # Area indices are part of bookmarked URLs. Keep them stable across refreshes.
+    areas = list(area_order) or [a for a, _ in area_counts.most_common()]
     areas += sorted({p["primary_area"] for p in papers} - set(areas))
     area_index = {a: i for i, a in enumerate(areas)}
 
@@ -75,24 +76,32 @@ def main():
             p["id"], p["number"], p["title"].strip(), kws,
             area_index[p["primary_area"]], STATUSES.index(p["status"]),
             [tag_index[t] for t in assigned[p["id"]]],
+            p.get("decision"),
         ])
         abstract = (p.get("abstract") or "").strip()
         if p.get("TLDR"):
             abstract += "\n\nTL;DR: " + p["TLDR"].strip()
         abstracts.append(abstract)
 
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    (OUT / "abs").mkdir(parents=True)
+    (OUT / "abs").mkdir(parents=True, exist_ok=True)
     dump(OUT / "papers.json", rows)
     for k in range(0, len(abstracts), SHARD):
         dump(OUT / "abs" / f"{k // SHARD}.json", abstracts[k:k + SHARD])
 
-    version = hashlib.sha1((OUT / "papers.json").read_bytes()).hexdigest()[:10]
+    shard_count = (len(rows) + SHARD - 1) // SHARD
+    for path in (OUT / "abs").glob("*.json"):
+        if path.stem.isdigit() and int(path.stem) >= shard_count:
+            path.unlink()
+
+    build_trends.main(papers)
+    digest = hashlib.sha1((OUT / "papers.json").read_bytes())
+    digest.update((OUT / "trends.json").read_bytes())
     status_counts = Counter(p["status"] for p in papers)
     dump(OUT / "meta.json", dict(
-        version=version,
+        version=digest.hexdigest()[:10],
         built=date.today().isoformat(),
+        snapshot=snapshot,
+        decisionCounts=Counter(p["decision"] for p in papers if p.get("decision")),
         total=len(papers),
         statuses=STATUSES,
         statusCounts={s: status_counts[s] for s in STATUSES},
@@ -102,11 +111,15 @@ def main():
         tags=tags,
         shardSize=SHARD,
     ))
-    build_trends.main()
     stamp_assets()
     size = sum(f.stat().st_size for f in OUT.rglob("*.json")) / 1e6
-    print(f"{len(rows)} papers, {len(tags)} tags, {len(abstracts) // SHARD + 1} abstract shards, {size:.1f} MB total")
+    print(f"{len(rows)} papers, {len(tags)} tags, {shard_count} abstract shards, {size:.1f} MB total")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stamp-only", action="store_true", help="Refresh only JS and CSS hashes")
+    if parser.parse_args().stamp_only:
+        stamp_assets()
+    else:
+        build(json.loads((ROOT / "data" / "raw" / "papers.json").read_text()))

@@ -7,8 +7,9 @@ const fmt = (n) => n.toLocaleString("en-US");
 function bars(el, items, { suffix = "", accent = () => false } = {}) {
   const max = Math.max(...items.map((x) => x.value), 1);
   $(el).innerHTML = `<div class="bars">${items.map((x) => {
-    const label = x.tag
-      ? `<a href="index.html#t=${encodeURIComponent(x.tag)}" title="查看该标签的论文">${esc(x.label)}</a>`
+    const tags = x.tags ? x.tags.join(",") : x.tag;
+    const label = tags
+      ? `<a href="index.html#t=${encodeURIComponent(tags)}${x.tags ? "&amp;m=or" : ""}&amp;s=active" title="查看对应的有效投稿">${esc(x.label)}</a>`
       : `<span>${esc(x.label)}</span>`;
     return `<div class="blabel" title="${esc(x.label)}">${label}</div>
       <div class="btrack"><div class="bfill${accent(x) ? " accent" : ""}" style="width:${(100 * x.value) / max}%"></div></div>
@@ -41,9 +42,14 @@ async function init() {
   const meta = await fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json());
   const d = await fetch(`data/trends.json?v=${meta.version}`).then((r) => r.json());
 
-  $("#lede").textContent =
-    `基于 ${fmt(d.n)} 篇有效投稿的标题、作者关键词、摘要和自动标签。只有本届数据，下文的“热度”指本届占比，不代表增长。`;
-  $("#built").textContent = `页面数据生成于 ${meta.built}`;
+  $("#lede").innerHTML = `基于 <a href="index.html#s=active">${fmt(d.n)} 篇有效投稿</a>的标题、作者关键词、摘要和自动标签。`;
+  if (meta.snapshot) {
+    const dc = meta.decisionCounts;
+    $("#lede").insertAdjacentText("beforeend", `其中 Accept ${fmt(dc.Accept)} 篇，Conditional Accept ${fmt(dc["Conditional Accept"] || 0)} 篇，Reject ${fmt(dc.Reject)} 篇。`);
+    $("#snapshot").href = meta.snapshot.url;
+    $("#snapshot").textContent = `评审结果快照（${meta.snapshot.date}）`;
+  }
+  $("#built").textContent = `${meta.snapshot ? "，" : ""}页面生成于 ${meta.built}`;
   $("#stats").innerHTML = d.stats.map((s) => `<div class="stat"><div class="sv">${esc(s.value)}</div><div class="sl">${esc(s.label)}</div></div>`).join("");
   $("#findings").innerHTML = d.findings.map((f) => `<li><strong>${esc(f.title)}</strong><p>${esc(f.body)}</p></li>`).join("");
 
@@ -62,7 +68,7 @@ async function init() {
     `最后 24 小时 ${d.timeline.share24}%，最后 48 小时 ${d.timeline.share48}%，最后一周 ${d.timeline.share168}%。`;
 
   $("#hot").innerHTML = d.hot.map((h) => `<tr>
-    <td><a href="index.html#t=${encodeURIComponent(h.tag)}">${esc(h.label)}</a></td>
+    <td><a href="index.html#t=${encodeURIComponent(h.tag)}&amp;s=active">${esc(h.label)}</a></td>
     <td class="num">${fmt(h.value)}</td><td class="muted">${esc(h.note)}</td></tr>`).join("");
 }
 

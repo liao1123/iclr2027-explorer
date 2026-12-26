@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ICLR 2027 投稿分类浏览</title>
-  <link rel="stylesheet" href="style.css?v=e6e748e607">
+  <link rel="stylesheet" href="style.css?v=ea9d4af58d">
 </head>
 <body>
   <header class="topbar">
@@ -24,12 +24,17 @@
   <div class="layout">
     <aside id="sidebar">
       <div class="filters">
-        <div class="frow">
-          <span class="flabel">状态</span>
-          <label><input type="checkbox" name="status" value="active" checked> 有效投稿</label>
-          <label><input type="checkbox" name="status" value="withdrawn"> 撤稿</label>
-          <label><input type="checkbox" name="status" value="desk_rejected"> Desk Reject</label>
-        </div>
+        <label class="accept-filter">
+          <input type="checkbox" id="accepted-only" checked disabled>
+          <strong>只看 Accept</strong><strong id="accepted-count"></strong>
+          <span id="conditional-note"></span>
+        </label>
+        <fieldset id="status-options" aria-label="投稿状态" disabled>
+          <label><input type="checkbox" name="status" value="active" checked>有效投稿
+            <span class="muted" id="reject-note"></span><span class="n"></span></label>
+          <label><input type="checkbox" name="status" value="withdrawn">撤稿<span class="n"></span></label>
+          <label><input type="checkbox" name="status" value="desk_rejected">Desk Reject<span class="n"></span></label>
+        </fieldset>
         <div class="frow">
           <span class="flabel">领域</span>
           <select id="area"><option value="">全部 primary area</option></select>
@@ -55,7 +60,7 @@
       <div id="search-hint" class="muted"></div>
       <div id="tag-suggest"></div>
       <div class="toolbar">
-        <span id="count"></span>
+        <span id="count" aria-live="polite"></span>
         <span class="spacer"></span>
         <label class="muted">排序
           <select id="sort">
@@ -74,11 +79,13 @@
   </div>
 
   <footer class="muted">
-    数据来自 <a href="https://openreview.net/group?id=ICLR.cc/2027/Conference" target="_blank" rel="noopener">OpenReview</a>，
-    <span id="built"></span>。一级分类为作者自选的 primary area；细分标签由关键词规则自动生成（匹配标题、关键词与摘要），会有误判，
-    规则见 <a href="https://github.com/yzc-666/iclr2027-explorer/blob/HEAD/scripts/taxonomy.py" target="_blank" rel="noopener">scripts/taxonomy.py</a>。
+    投稿来自 <a href="https://openreview.net/group?id=ICLR.cc/2027/Conference" target="_blank" rel="noopener">ICLR 2027 · OpenReview</a>。
+    <a id="snapshot" target="_blank" rel="noopener"></a><span id="built"></span>。标题、摘要和关键词沿用 2026-10-07 的投稿版本。
+    领域由作者自选，细分标签按<a href="https://github.com/liao1123/iclr2027-explorer/blob/HEAD/scripts/taxonomy.py">关键词规则</a>自动生成，可能有误判。
+    <a href="https://github.com/liao1123/iclr2027-explorer">项目源码</a> ·
+    基于 <a href="https://github.com/yzc-666/iclr2027-explorer">yzc-666 的原项目</a>。
   </footer>
 
-  <script src="app.js?v=9d5d722508"></script>
+  <script src="app.js?v=19e5e46006"></script>
 </body>
 </html>

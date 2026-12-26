@@ -2,8 +2,8 @@
 
     python3 scripts/build_trends.py     # also run by build_site.py
 
-All numbers (and the findings text) are derived from data/raw/papers.json and
-data/tags.json, so the page stays in sync after re-classification.
+The site builder passes the current papers directly. A standalone run reads
+the local raw papers, as in the original classification workflow.
 """
 
 import json
@@ -65,8 +65,10 @@ def pct(a, b):
     return round(100 * a / b, 1) if b else 0.0
 
 
-def main():
-    papers = [p for p in json.loads((ROOT / "data" / "raw" / "papers.json").read_text()) if p["status"] == "active"]
+def main(papers=None):
+    if papers is None:
+        papers = json.loads((ROOT / "data" / "raw" / "papers.json").read_text())
+    papers = [p for p in papers if p["status"] == "active"]
     assigned = json.loads((ROOT / "data" / "tags.json").read_text())
     taxonomy = json.loads((ROOT / "data" / "taxonomy.json").read_text())
     n = len(papers)
@@ -80,7 +82,7 @@ def main():
 
     def co_tags(focus, k=3):
         sub = [s for s in tags.values() if focus in s]
-        c = Counter(t for s in sub for t in s if t != focus and t not in umbrella)
+        c = Counter(t for s in sub for t in sorted(s) if t != focus and t not in umbrella)
         return [(t, m) for t, m in c.most_common() if m / len(sub) < 0.85][:k]
 
     def co_text(focus, k=3):
@@ -95,7 +97,7 @@ def main():
                 x = x.strip().lower()
                 if x:
                     seen.add(lookup.get(x, x))
-        kw.update(seen)
+        kw.update(sorted(seen))
 
     llm_papers = [p for p in papers if "llm_all" in tags[p["id"]]]
     model_counts = {k: mentions(rx) for k, rx in MODELS.items()}
@@ -161,11 +163,11 @@ def main():
             dict(value=f"{n:,}", label="有效投稿"),
             dict(value=f"{pct(c['llm_all'], n)}%", label="与 LLM 相关"),
             dict(value=f"{pct(rl_llm, c['rl_all']):.0f}%", label="RL 论文是 LLM / 智能体 RL"),
-            dict(value=f"{within(24)}%", label="在截止前 24 小时内创建"),
+            dict(value=f"{within(24)}%", label="在最后 24 小时内创建"),
         ],
         findings=[dict(title=t, body=b) for t, b in findings],
         groups=sorted(
-            [dict(label=g["zh"], value=pct(g["count"], n), tag=next((t["id"] for t in g["tags"] if t["id"] in umbrella), None))
+            [dict(label=g["zh"], value=pct(g["count"], n), tags=[t["id"] for t in g["tags"]])
              for g in taxonomy], key=lambda x: -x["value"]),
         keywords=[dict(label=k, value=v) for k, v in kw.most_common(KEYWORD_LIMIT)],
         rl=dict(llm=bars(RL_LLM), classic=sorted(bars(RL_CLASSIC), key=lambda x: -x["value"]), total=c["rl_all"], llm_total=rl_llm),

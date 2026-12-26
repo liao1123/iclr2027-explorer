@@ -109,16 +109,16 @@ def classify(papers):
     return {p["id"]: out[p["id"]] for p in papers}
 
 
-def write_outputs(papers, tags, assigned):
+def write_outputs(papers, tags, assigned, *, snapshot=None):
     active = [p for p in papers if p["status"] == "active"]
     counts = Counter(t for p in active for t in assigned[p["id"]])
     group_counts = Counter()
     by_group = {}
     for t in tags:
         by_group.setdefault(t["group"], []).append(t)
+    group_for = {t["id"]: t["group"] for t in tags}
     for p in active:
-        groups = {t["group"] for t in tags if t["id"] in set(assigned[p["id"]])}
-        group_counts.update(groups)
+        group_counts.update({group_for[t] for t in assigned[p["id"]]})
 
     OUT_TAGS.write_text(json.dumps(assigned, ensure_ascii=False, separators=(",", ":")))
 
@@ -137,11 +137,18 @@ def write_outputs(papers, tags, assigned):
 
     untagged = sum(1 for p in active if not assigned[p["id"]])
     per_paper = [len(assigned[p["id"]]) for p in active]
-    lines = [
-        "# ICLR 2027 投稿分类统计",
-        "",
-        f"有效投稿 {len(active):,} 篇（另有撤稿 {sum(p['status'] == 'withdrawn' for p in papers)}、"
-        f"desk reject {sum(p['status'] == 'desk_rejected' for p in papers)}，不计入下表）。"
+    lines = ["# ICLR 2027 投稿分类统计", ""]
+    if snapshot:
+        decisions = Counter(p["decision"] for p in active)
+        lines += [
+            f"根据 [{snapshot['date']} 的 OpenReview 公开快照]({snapshot['url']})，"
+            f"下表统计收到正式决定的投稿，包括 Accept {decisions['Accept']:,} 篇、"
+            f"Conditional Accept {decisions['Conditional Accept']:,} 篇和 Reject {decisions['Reject']:,} 篇。",
+            "",
+        ]
+    lines += [
+        f"有效投稿 {len(active):,} 篇（另有撤稿 {sum(p['status'] == 'withdrawn' for p in papers):,} 篇、"
+        f"Desk Reject {sum(p['status'] == 'desk_rejected' for p in papers):,} 篇，不计入下表）。"
         f"每篇平均 {sum(per_paper) / len(per_paper):.1f} 个标签，未命中任何标签 {untagged:,} 篇"
         f"（{untagged / len(active):.1%}）。标签可重叠，所以各标签数量之和大于论文总数。",
         "",
